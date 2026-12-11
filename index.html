@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Electricity Bill Estimator</title>
+<meta name="description" content="Free electricity bill estimator. Enter your kWh usage and rate to estimate your bill, save each month and compare any two months.">
+<meta property="og:title" content="Electricity Bill Estimator">
+<meta property="og:description" content="Estimate your electricity bill from kWh used and your rate, then compare months to see changes in use or cost.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f5f6f8;--card:#fff;--text:#1d2330;--muted:#667085;--line:#e3e6ec;--accent:#2563eb;--accent-text:#fff;
+  --up:#c2410c;--down:#15803d;--input:#fff;color-scheme:light;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#12151c;--card:#1b202b;--text:#e8ebf2;--muted:#9aa3b5;--line:#2c3342;--accent:#5b8def;--accent-text:#0b1020;--up:#fb923c;--down:#4ade80;--input:#12151c;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#12151c;--card:#1b202b;--text:#e8ebf2;--muted:#9aa3b5;--line:#2c3342;--accent:#5b8def;--accent-text:#0b1020;--up:#fb923c;--down:#4ade80;--input:#12151c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.6rem;margin:8px 0 4px}
+h2{font-size:1.1rem;margin:0 0 14px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--input);color:var(--text);font:inherit}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:10px 16px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+button.ghost{padding:4px 10px;font-size:.85rem}
+.bill{margin-top:16px;padding:14px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;padding:3px 0}
+.row.total{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:700;font-size:1.15rem}
+.actions{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.msg{color:var(--muted);font-size:.9rem}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+.up{color:var(--up)}.down{color:var(--down)}
+ul.sum{margin:14px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1>⚡ Electricity Bill Estimator</h1>
+  <p class="sub">Estimate a bill from your usage and rate, save each month, then compare any two.</p>
+
+  <section class="card">
+    <h2>Estimate a bill</h2>
+    <div class="grid">
+      <div><label for="label">Month label</label><input id="label" placeholder="e.g. 2026-11"></div>
+      <div><label for="kwh">Energy used (kWh)</label><input id="kwh" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div><label for="rate">Rate per kWh</label><input id="rate" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div><label for="fixed">Fixed charge</label><input id="fixed" type="number" min="0" step="any" inputmode="decimal" value="0"></div>
+      <div><label for="tax">Tax / VAT (%)</label><input id="tax" type="number" min="0" step="any" inputmode="decimal" value="0"></div>
+      <div><label for="cur">Currency symbol</label><input id="cur" maxlength="4" value="$"></div>
+    </div>
+    <div class="bill" id="bill"></div>
+    <div class="actions">
+      <button class="primary" id="save">Save this month</button>
+      <span class="msg" id="saveMsg"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Saved months</h2>
+    <div class="scroll" id="list"></div>
+  </section>
+
+  <section class="card">
+    <h2>Compare two months</h2>
+    <div class="grid">
+      <div><label for="selA">Earlier month</label><select id="selA"></select></div>
+      <div><label for="selB">Later month</label><select id="selB"></select></div>
+    </div>
+    <div id="cmp" style="margin-top:14px"></div>
+  </section>
+  <p class="sub" style="text-align:center;font-size:.85rem">Estimates only: check your utility bill for exact charges. Saved months stay in your own browser.</p>
+</main>
+
+<script>
+(function(){
+  var KEY="elec-bill-records", CUR_KEY="elec-bill-currency";
+  var $=function(id){return document.getElementById(id)};
+  var records=[];
+
+  try{var r=JSON.parse(localStorage.getItem(KEY)||"[]"); if(Array.isArray(r)) records=r;}catch(e){}
+  try{var c=localStorage.getItem(CUR_KEY); if(c) $("cur").value=c;}catch(e){}
+
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));}catch(e){}}
+  function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+  function num(v){var n=parseFloat(v);return isFinite(n)&&n>=0?n:0;}
+  function money(x){return $("cur").value+x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function calc(o){
+    var energy=o.kwh*o.rate, tax=(energy+o.fixed)*o.tax/100;
+    return {energy:energy,tax:tax,total:energy+o.fixed+tax};
+  }
+  function read(){
+    return {label:$("label").value.trim(),kwh:num($("kwh").value),rate:num($("rate").value),
+            fixed:num($("fixed").value),tax:num($("tax").value)};
+  }
+  function pct(a,b){
+    if(a===0) return b===0?"n/a":"new";
+    var p=(b-a)/a*100; return (p>=0?"+":"")+p.toFixed(1)+"%";
+  }
+
+  function renderBill(){
+    var o=read(), c=calc(o);
+    $("bill").innerHTML=
+      '<div class="row"><span>Energy cost ('+o.kwh.toLocaleString()+' kWh × '+money(o.rate)+')</span><span>'+money(c.energy)+'</span></div>'+
+      '<div class="row"><span>Fixed charge</span><span>'+money(o.fixed)+'</span></div>'+
+      '<div class="row"><span>Tax ('+o.tax+'%)</span><span>'+money(c.tax)+'</span></div>'+
+      '<div class="row total"><span>Estimated total</span><span>'+money(c.total)+'</span></div>';
+  }
+
+  function renderList(){
+    if(!records.length){$("list").innerHTML='<p class="msg">No saved months yet. Fill in the form above and press “Save this month”.</p>';return;}
+    var h='<table><tr><th>Month</th><th>kWh</th><th>Rate</th><th>Total</th><th></th></tr>';
+    records.forEach(function(r,i){
+      h+='<tr><td>'+esc(r.label)+'</td><td>'+r.kwh.toLocaleString()+'</td><td>'+money(r.rate)+'</td><td>'+money(calc(r).total)+
+         '</td><td><button class="ghost" data-del="'+i+'">Delete</button></td></tr>';
+    });
+    $("list").innerHTML=h+'</table>';
+  }
+
+  function renderSelects(){
+    var a=$("selA").value, b=$("selB").value;
+    var opts=records.map(function(r,i){return '<option value="'+i+'">'+esc(r.label)+'</option>';}).join("");
+    $("selA").innerHTML=opts; $("selB").innerHTML=opts;
+    if(a!==""&&records[a]) $("selA").value=a; else if(records.length>1) $("selA").value=records.length-2;
+    if(b!==""&&records[b]) $("selB").value=b; else if(records.length) $("selB").value=records.length-1;
+  }
+
+  function renderCompare(){
+    var box=$("cmp");
+    if(records.length<2){box.innerHTML='<p class="msg">Save at least two months to compare them.</p>';return;}
+    var A=records[$("selA").value], B=records[$("selB").value];
+    if(!A||!B) return;
+    if(A===B){box.innerHTML='<p class="msg">Pick two different months.</p>';return;}
+    var ca=calc(A), cb=calc(B);
+    var rows=[
+      ["Energy used (kWh)",A.kwh,B.kwh,function(v){return v.toLocaleString(undefined,{maximumFractionDigits:2});}],
+      ["Rate per kWh",A.rate,B.rate,money],
+      ["Energy cost",ca.energy,cb.energy,money],
+      ["Tax",ca.tax,cb.tax,money],
+      ["Total bill",ca.total,cb.total,money]
+    ];
+    var h='<div class="scroll"><table><tr><th></th><th>'+esc(A.label)+'</th><th>'+esc(B.label)+'</th><th>Change</th><th>%</th></tr>';
+    rows.forEach(function(r){
+      var d=r[2]-r[1], cls=d>0?"up":d<0?"down":"";
+      h+='<tr><td>'+r[0]+'</td><td>'+r[3](r[1])+'</td><td>'+r[3](r[2])+'</td><td class="'+cls+'">'+(d>=0?"+":"−")+r[3](Math.abs(d))+
+         '</td><td class="'+cls+'">'+pct(r[1],r[2])+'</td></tr>';
+    });
+    h+='</table></div>';
+
+    var usage=(B.kwh-A.kwh)*A.rate, rate=(B.rate-A.rate)*B.kwh, diff=cb.total-ca.total;
+    var sg=function(v){return (v>=0?"+":"−")+money(Math.abs(v));};
+    h+='<ul class="sum">';
+    h+='<li>'+(B.kwh>A.kwh?"You used "+(B.kwh-A.kwh).toLocaleString()+" kWh more ("+pct(A.kwh,B.kwh)+").":
+              B.kwh<A.kwh?"You used "+(A.kwh-B.kwh).toLocaleString()+" kWh less ("+pct(A.kwh,B.kwh)+").":"Energy use was unchanged.")+'</li>';
+    h+='<li>Change from usage: '+sg(usage)+'</li>';
+    h+='<li>Change from rate: '+sg(rate)+'</li>';
+    h+='<li>The total bill is '+money(Math.abs(diff))+' '+(diff>0?"higher":diff<0?"lower":"the same")+' than '+esc(A.label)+'.</li></ul>';
+    box.innerHTML=h;
+  }
+
+  function renderAll(){renderBill();renderList();renderSelects();renderCompare();}
+
+  ["label","kwh","rate","fixed","tax"].forEach(function(id){$(id).addEventListener("input",renderBill);});
+  $("cur").addEventListener("input",function(){
+    try{localStorage.setItem(CUR_KEY,$("cur").value);}catch(e){}
+    renderAll();
+  });
+  $("selA").addEventListener("change",renderCompare);
+  $("selB").addEventListener("change",renderCompare);
+
+  $("save").addEventListener("click",function(){
+    var o=read(), msg=$("saveMsg");
+    if(!o.label){msg.textContent="Please enter a month label first.";return;}
+    if(!(o.kwh>0)||!(o.rate>0)){msg.textContent="Please enter the kWh used and the rate.";return;}
+    var idx=records.findIndex(function(r){return r.label===o.label;});
+    if(idx>=0) records[idx]=o; else records.push(o);
+    persist(); renderAll();
+    msg.textContent=(idx>=0?"Updated ":"Saved ")+o.label+".";
+  });
+
+  $("list").addEventListener("click",function(e){
+    var i=e.target.getAttribute&&e.target.getAttribute("data-del");
+    if(i===null||i===undefined) return;
+    records.splice(+i,1); persist(); renderAll();
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
